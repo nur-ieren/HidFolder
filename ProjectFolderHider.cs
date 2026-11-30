@@ -229,13 +229,19 @@ public class HiddenFoldersWindow : EditorWindow
     {
         titleContent = new GUIContent(ProjectFolderHider.T("隠しフォルダ", "Hidden Folders"));
 
-        // 言語切り替え
-        int current = ProjectFolderHider.IsJapanese ? 0 : 1;
-        int selected = GUILayout.Toolbar(current, new[] { "日本語", "English" }, EditorStyles.toolbarButton);
-        if (selected != current) ProjectFolderHider.SetLanguage(selected == 0);
-        EditorGUILayout.Space(4);
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            // 左: すべて表示
+            if (GUILayout.Button(ProjectFolderHider.T("すべて表示", "Show All"), GUILayout.Width(100)))
+                ProjectFolderHider.ShowAll();
 
-        if (GUILayout.Button(ProjectFolderHider.T("すべて表示", "Show All"))) ProjectFolderHider.ShowAll();
+            GUILayout.FlexibleSpace();
+
+            // 右: 言語切り替え（EN / JP）
+            int current = ProjectFolderHider.IsJapanese ? 1 : 0;
+            int selected = GUILayout.Toolbar(current, new[] { "EN", "JP" }, GUILayout.Width(80));
+            if (selected != current) ProjectFolderHider.SetLanguage(selected == 1);
+        }
 
         var guids = ProjectFolderHider.HiddenGuids.ToList();
         if (guids.Count == 0)
