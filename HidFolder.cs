@@ -1,4 +1,4 @@
-// Assets/nur_ieren/ProjectFolderHider.cs
+// Assets/nur_ieren/HidFolder/HidFolder.cs
 // Editor外のフォルダでもビルドが壊れないよう #if UNITY_EDITOR で囲んでいる。
 #if UNITY_EDITOR
 // Unity 2022.3.22f1 想定。Projectウィンドウのツリー表示から、指定フォルダを「見た目だけ」消す。
@@ -13,7 +13,7 @@ using UnityEditor.IMGUI.Controls;
 using UnityEngine;
 
 [InitializeOnLoad]
-public static class ProjectFolderHider
+public static class HidFolder
 {
     const string SavePath = "UserSettings/HiddenProjectFolders.txt";
     const BindingFlags All = BindingFlags.Instance | BindingFlags.Static |
@@ -34,14 +34,17 @@ public static class ProjectFolderHider
     static bool warned;
 
     // ---------- 言語 ----------
-    const string LangKey = "nur_ieren.ProjectFolderHider.Language"; // "ja" or "en"（Unity全体で共通の設定）
+    const string LangKey = "nur_ieren.HidFolder.Language"; // "ja" or "en"（Unity全体で共通の設定）
 
     public static bool IsJapanese => EditorPrefs.GetString(LangKey, "ja") == "ja";
     public static string T(string ja, string en) => IsJapanese ? ja : en;
     public static void SetLanguage(bool japanese) => EditorPrefs.SetString(LangKey, japanese ? "ja" : "en");
 
-    static ProjectFolderHider()
+    static HidFolder()
     {
+        if (BrowserType == null)
+            Warn(T("ProjectBrowser が見つかりません。Unityのバージョンが想定と違う可能性があります。",
+                   "ProjectBrowser not found. The Unity version may differ from what is expected."));
         Load();
         RebuildPaths();
         EditorApplication.update += OnUpdate;
@@ -50,18 +53,41 @@ public static class ProjectFolderHider
 
     // ---------- メニュー ----------
 
-    [MenuItem("Assets/Toggle Folder in Project View", true)]
-    static bool ToggleValidate() =>
-        Selection.assetGUIDs.Any(g => AssetDatabase.IsValidFolder(AssetDatabase.GUIDToAssetPath(g)));
+    // Validate は実行側と同名でないと紐づかない（旧: "Assets/Show Folder" は不一致で無効だった）
+    [MenuItem("Assets/Hide Folder", true)]
+    static bool ToggleValidate()
+    {
+        var folders = Selection.assetGUIDs
+            .Where(g => AssetDatabase.IsValidFolder(AssetDatabase.GUIDToAssetPath(g)))
+            .ToArray();
+        if (folders.Length == 0) return false;
+        // 選択フォルダが全て非表示中ならチェックを付け、トグルの向きが分かるようにする
+        Menu.SetChecked("Assets/Hide Folder", folders.All(g => hiddenGuids.Contains(g)));
+        return true;
+    }
 
-    [MenuItem("Assets/Toggle Folder in Project View", false, 1900)]
+    [MenuItem("Assets/Hide Folder", false, 1900)]
     static void Toggle()
     {
-        foreach (var guid in Selection.assetGUIDs)
+        var folders = Selection.assetGUIDs
+            .Where(g => AssetDatabase.IsValidFolder(AssetDatabase.GUIDToAssetPath(g)))
+            .ToArray();
+        if (folders.Length == 0) return;
+
+        // 混在選択でも結果が予測できるよう、個別反転ではなく「全て隠す／全て表示」に寄せる
+        bool hide = folders.Any(g => !hiddenGuids.Contains(g));
+        foreach (var guid in folders)
         {
-            if (!AssetDatabase.IsValidFolder(AssetDatabase.GUIDToAssetPath(guid))) continue;
-            if (!hiddenGuids.Add(guid)) hiddenGuids.Remove(guid);
+            if (hide) hiddenGuids.Add(guid);
+            else hiddenGuids.Remove(guid);
         }
+
+        // 隠したフォルダが選択されたまま残ると見えない選択になるので外す
+        if (hide)
+            Selection.objects = Selection.objects
+                .Where(o => !hiddenGuids.Contains(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(o))))
+                .ToArray();
+
         Changed();
     }
 
@@ -91,16 +117,31 @@ public static class ProjectFolderHider
 
     static void Load()
     {
-        hiddenGuids.Clear();
-        if (!File.Exists(SavePath)) return;
-        foreach (var line in File.ReadAllLines(SavePath))
-            if (!string.IsNullOrWhiteSpace(line)) hiddenGuids.Add(line.Trim());
+        // 静的コンストラクタから呼ばれるので、ここで例外を出すと型初期化ごと失敗する
+        try
+        {
+            hiddenGuids.Clear();
+            if (!File.Exists(SavePath)) return;
+            foreach (var line in File.ReadAllLines(SavePath))
+                if (!string.IsNullOrWhiteSpace(line)) hiddenGuids.Add(line.Trim());
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[HidFolder] Load failed: " + e.Message);
+        }
     }
 
     static void Save()
     {
-        Directory.CreateDirectory("UserSettings");
-        File.WriteAllLines(SavePath, hiddenGuids);
+        try
+        {
+            Directory.CreateDirectory("UserSettings");
+            File.WriteAllLines(SavePath, hiddenGuids);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[HidFolder] Save failed: " + e.Message);
+        }
     }
 
     static void RebuildPaths()
@@ -213,7 +254,7 @@ public static class ProjectFolderHider
     {
         if (warned) return;
         warned = true;
-        Debug.LogWarning("[ProjectFolderHider] " + msg);
+        Debug.LogWarning("[HidFolder] " + msg);
     }
 }
 
@@ -222,30 +263,30 @@ public class HiddenFoldersWindow : EditorWindow
 {
     Vector2 scroll;
 
-    [MenuItem("nur_ieren/ProjectFolderHider/Hidden Folders", false, 0)]
-    static void Open() => GetWindow<HiddenFoldersWindow>(ProjectFolderHider.T("隠しフォルダ", "Hidden Folders"));
+    [MenuItem("nur_ieren/HidFolder/Hidden Folders")]
+    static void Open() => GetWindow<HiddenFoldersWindow>(HidFolder.T("隠しフォルダ", "Hidden Folders"));
 
     void OnGUI()
     {
-        titleContent = new GUIContent(ProjectFolderHider.T("隠しフォルダ", "Hidden Folders"));
+        titleContent = new GUIContent(HidFolder.T("隠しフォルダ", "Hidden Folders"));
 
         using (new EditorGUILayout.HorizontalScope())
         {
             // 左: すべて表示
-            if (GUILayout.Button(ProjectFolderHider.T("すべて表示", "Show All"), GUILayout.Width(100)))
-                ProjectFolderHider.ShowAll();
+            if (GUILayout.Button(HidFolder.T("すべて表示", "Show All"), GUILayout.Width(100)))
+                HidFolder.ShowAll();
 
             GUILayout.FlexibleSpace();
 
             // 右: 言語切り替え（EN / JP）
-            int current = ProjectFolderHider.IsJapanese ? 1 : 0;
+            int current = HidFolder.IsJapanese ? 1 : 0;
             int selected = GUILayout.Toolbar(current, new[] { "EN", "JP" }, GUILayout.Width(80));
-            if (selected != current) ProjectFolderHider.SetLanguage(selected == 1);
+            if (selected != current) HidFolder.SetLanguage(selected == 1);
         }
 
-        var guids = ProjectFolderHider.HiddenGuids.ToList();
+        var guids = HidFolder.HiddenGuids.ToList();
         if (guids.Count == 0)
-            EditorGUILayout.HelpBox(ProjectFolderHider.T("隠しているフォルダはありません。", "No hidden folders."), MessageType.Info);
+            EditorGUILayout.HelpBox(HidFolder.T("隠しているフォルダはありません。", "No hidden folders."), MessageType.Info);
 
         scroll = EditorGUILayout.BeginScrollView(scroll);
         foreach (var guid in guids)
@@ -254,9 +295,9 @@ public class HiddenFoldersWindow : EditorWindow
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.LabelField(string.IsNullOrEmpty(path)
-                    ? ProjectFolderHider.T("(見つかりません) ", "(missing) ") + guid
+                    ? HidFolder.T("(見つかりません) ", "(missing) ") + guid
                     : path);
-                if (GUILayout.Button(ProjectFolderHider.T("表示", "Show"), GUILayout.Width(50))) ProjectFolderHider.Show(guid);
+                if (GUILayout.Button(HidFolder.T("表示", "Show"), GUILayout.Width(50))) HidFolder.Show(guid);
             }
         }
         EditorGUILayout.EndScrollView();
