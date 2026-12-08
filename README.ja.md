@@ -14,7 +14,7 @@ HidFolderは、UnityのProjectウィンドウ内の表示を整理し、操作�
 
 ## 概要
 
-- **Unityバージョン：** 2022.3.22f1
+- **Unityバージョン：** 6000.0.67f1
 - **非表示・再表示メニュー：** `Assets > Hide Folder`
 - **管理ウィンドウ：** `nur_ieren > HidFolder > Hidden Folders`
 - **設定ファイル：** `UserSettings/HiddenProjectFolders.txt`

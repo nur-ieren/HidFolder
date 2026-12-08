@@ -14,7 +14,7 @@ This tool hides selected folders from the Project window without deleting or mod
 
 ## Overview
 
-- **Unity Version:** 2022.3.22f1
+- **Unity Version:** 6000.0.67f1
 - **Hide / Show Menu:** `Assets > Hide Folder`
 - **Management Window:** `nur_ieren > HidFolder > Hidden Folders`
 - **Settings File:** `UserSettings/HiddenProjectFolders.txt`

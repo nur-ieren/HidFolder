@@ -1,7 +1,7 @@
 // Assets/nur_ieren/HidFolder/HidFolder.cs
 // Editor外のフォルダでもビルドが壊れないよう #if UNITY_EDITOR で囲んでいる。
 #if UNITY_EDITOR
-// Unity 2022.3.22f1 想定。Projectウィンドウのツリー表示から、指定フォルダを「見た目だけ」消す。
+// Unity 6000.0.67f1 想定。Projectウィンドウのツリー表示から、指定フォルダを「見た目だけ」消す。
 // 実ファイル・.meta・GUIDには一切触らない。設定は UserSettings/ に保存（Git管理外）。
 using System;
 using System.Collections.Generic;
@@ -103,11 +103,8 @@ public static class HidFolder
         // 隠す→表示に戻す時はツリーを作り直す必要があるので、全ブラウザを再読込
         foreach (var b in GetBrowsers())
         {
-            foreach (var name in new[] { "m_AssetTree", "m_FolderTree" })
-            {
-                var tree = FindField(b.GetType(), name)?.GetValue(b);
-                tree?.GetType().GetMethod("ReloadData", All, null, Type.EmptyTypes, null)?.Invoke(tree, null);
-            }
+            foreach (var tree in GetTrees(b))
+                ReloadTree(tree.Value);
             b.Repaint();
         }
         EditorApplication.RepaintProjectWindow();
@@ -192,27 +189,120 @@ public static class HidFolder
         foreach (var browser in GetBrowsers())
         {
             bool removed = false;
-            foreach (var name in new[] { "m_AssetTree", "m_FolderTree" })
-                removed |= FilterTree(browser, name);
+            foreach (var tree in GetTrees(browser))
+                removed |= FilterTree(browser, tree.Key, tree.Value);
             if (removed) browser.Repaint();
         }
     }
 
-    static bool FilterTree(EditorWindow browser, string fieldName)
+    // ProjectBrowser 内のツリー（アセットツリー／フォルダツリー）を探す。
+    // Unity のバージョンでフィールド名が変わっても拾えるよう、候補名と型の特徴の両方で探す。
+    static IEnumerable<KeyValuePair<string, object>> GetTrees(EditorWindow browser)
+    {
+        var found = new List<KeyValuePair<string, object>>();
+        var seen = new HashSet<object>();
+
+        foreach (var name in new[] { "m_AssetTree", "m_FolderTree", "m_TreeView", "m_AssetTreeView", "m_FolderTreeView" })
+        {
+            var tree = FindField(browser.GetType(), name)?.GetValue(browser);
+            if (tree != null && seen.Add(tree))
+                found.Add(new KeyValuePair<string, object>(name, tree));
+        }
+
+        if (found.Count == 0)
+        {
+            // フィールド名が変わっていた場合の予備: data プロパティと state を持つフィールドを探す
+            for (var t = browser.GetType(); t != null; t = t.BaseType)
+            {
+                foreach (var f in t.GetFields(All | BindingFlags.DeclaredOnly))
+                {
+                    object value;
+                    try { value = f.GetValue(browser); } catch { continue; }
+                    if (value == null || !seen.Add(value)) continue;
+                    var vt = value.GetType();
+                    if (vt.GetProperty("data", All) != null && GetTreeState(value) != null)
+                        found.Add(new KeyValuePair<string, object>(f.Name, value));
+                }
+            }
+        }
+
+        if (found.Count == 0)
+            Warn(T("Projectウィンドウのツリーが見つかりません。内部構造が想定と違います。", "Project window trees not found. The internal structure differs from what is expected."));
+
+        return found;
+    }
+
+    static object GetDataSource(object tree)
+    {
+        foreach (var name in new[] { "data", "Data", "dataSource", "DataSource" })
+        {
+            var ds = tree.GetType().GetProperty(name, All)?.GetValue(tree);
+            if (ds != null) return ds;
+        }
+        return null;
+    }
+
+    static IList<TreeViewItem> GetRows(object ds)
+    {
+        foreach (var name in new[] { "m_Rows", "m_rows", "Rows", "rows" })
+        {
+            if (FindField(ds.GetType(), name)?.GetValue(ds) is IList<TreeViewItem> rows)
+                return rows;
+            if (ds.GetType().GetProperty(name, All)?.GetValue(ds) is IList<TreeViewItem> propRows)
+                return propRows;
+        }
+
+        var getRows = ds.GetType().GetMethod("GetRows", All, null, Type.EmptyTypes, null);
+        if (getRows?.Invoke(ds, null) is IList<TreeViewItem> methodRows)
+            return methodRows;
+
+        return null;
+    }
+
+    static TreeViewState GetTreeState(object tree)
+    {
+        foreach (var name in new[] { "state", "State" })
+        {
+            if (tree.GetType().GetProperty(name, All)?.GetValue(tree) is TreeViewState state)
+                return state;
+        }
+        foreach (var name in new[] { "m_State", "m_TreeViewState", "state" })
+        {
+            if (FindField(tree.GetType(), name)?.GetValue(tree) is TreeViewState state)
+                return state;
+        }
+        return null;
+    }
+
+    static void ReloadTree(object tree)
+    {
+        if (tree == null) return;
+        var reload = tree.GetType().GetMethod("ReloadData", All, null, Type.EmptyTypes, null)
+                     ?? tree.GetType().GetMethod("Reload", All, null, Type.EmptyTypes, null);
+        if (reload != null)
+        {
+            reload.Invoke(tree, null);
+            return;
+        }
+
+        var ds = GetDataSource(tree);
+        ds?.GetType().GetMethod("ReloadData", All, null, Type.EmptyTypes, null)?.Invoke(ds, null);
+    }
+
+    static bool FilterTree(EditorWindow browser, string fieldName, object tree)
     {
         try
         {
-            var tree = FindField(browser.GetType(), fieldName)?.GetValue(browser);
             if (tree == null) return false;
 
             // TreeViewController.data -> ITreeViewDataSource
-            var ds = tree.GetType().GetProperty("data", All)?.GetValue(tree);
+            var ds = GetDataSource(tree);
             if (ds == null) return false;
 
-            var rows = FindField(ds.GetType(), "m_Rows")?.GetValue(ds) as IList<TreeViewItem>;
+            var rows = GetRows(ds);
             if (rows == null)
             {
-                Warn(T("m_Rows が見つかりません。内部構造が想定と違います。", "m_Rows not found. The internal structure differs from what is expected."));
+                Warn(T("ツリーの行データが見つかりません。内部構造が想定と違います。", "Tree rows not found. The internal structure differs from what is expected."));
                 return false;
             }
 
@@ -226,7 +316,7 @@ public static class HidFolder
             // 直前まで下にいたのに、行を間引いたタイミングで先頭に飛んでいたら元に戻す。
             // 開いたフォルダに隠し対象が含まれない場合は removed が false になるので、
             // 「行数が変わった（=展開/折りたたみで再構築された）」ことも条件に含める。
-            var state = tree.GetType().GetProperty("state", All)?.GetValue(tree) as TreeViewState;
+            var state = GetTreeState(tree);
             if (state != null)
             {
                 string key = browser.GetInstanceID() + fieldName;
