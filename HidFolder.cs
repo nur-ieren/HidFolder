@@ -353,7 +353,7 @@ public class HiddenFoldersWindow : EditorWindow
 {
     Vector2 scroll;
 
-    [MenuItem("nur_ieren/HidFolder/Hidden Folders")]
+    [MenuItem("nur_ieren/HidFolder/Hidden Folders", false, 1070)]
     static void Open() => GetWindow<HiddenFoldersWindow>(HidFolder.T("隠しフォルダ", "Hidden Folders"));
 
     void OnGUI()
