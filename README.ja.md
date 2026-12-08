@@ -1,4 +1,4 @@
-# ProjectFolderHider
+# HidFolder
 
 [English](README.md)
 
@@ -6,7 +6,7 @@ Unity EditorのProjectウィンドウで、フォルダを非表示にしたり�
 
 ## コンセプト
 
-ProjectFolderHiderは、UnityのProjectウィンドウ内の表示を整理し、操作性を向上させるために開発されました。
+HidFolderは、UnityのProjectウィンドウ内の表示を整理し、操作性を向上させるために開発されました。
 
 あまり使用しないツールやパッケージ、アセットなどを含むフォルダが多いと、大規模なプロジェクトでは目的のファイルを探しにくくなることがあります。
 
@@ -16,12 +16,11 @@ ProjectFolderHiderは、UnityのProjectウィンドウ内の表示を整理し�
 
 - **Unityバージョン：** 2022.3.22f1
 - **非表示・再表示メニュー：** `Assets > Toggle Folder in Project View`
-- **管理ウィンドウ：** `nur_ieren > ProjectFolderHider`
+- **管理ウィンドウ：** `nur_ieren > HidFolder`
 
 ## 機能
 
 - **フォルダの非表示** — 選択したフォルダのProjectウィンドウ上での表示・非表示を切り替えます。
-- **設定の永続化** — 非表示にしたフォルダのGUIDを `UserSettings/HiddenProjectFolders.txt` に保存します。
 - **名前変更・移動への対応** — アセットのGUIDを使用してフォルダを識別するため、フォルダのパスが変更されても追跡できます。
 - **個別フォルダの再表示** — 管理ウィンドウに非表示フォルダの一覧を表示し、個別に再表示できます。
 - **すべてのフォルダの再表示** — `Show All` ボタンから、非表示にしたすべてのフォルダを一括で再表示できます。
@@ -40,7 +39,7 @@ ProjectFolderHiderは、UnityのProjectウィンドウ内の表示を整理し�
 
 ### 非表示にしたフォルダを再表示する
 
-1. `nur_ieren > ProjectFolderHider` を開きます。
+1. `nur_ieren > HidFolder` を開きます。
 2. 再表示したいフォルダを一覧から探します。
 3. 対象フォルダの横にある `Show` をクリックします。
 
@@ -49,7 +48,6 @@ ProjectFolderHiderは、UnityのProjectウィンドウ内の表示を整理し�
 ## 注意事項
 
 - このツールが変更するのはProjectウィンドウ上のフォルダ階層の表示状態のみであり、プロジェクト内の実際のファイルやデータには影響しません。
-- 非表示フォルダの設定は、ローカルの `UserSettings/HiddenProjectFolders.txt` に保存されます。
 - 設定ファイルはアセットファイルとは別に管理されるため、必要に応じてバージョン管理の対象から除外できます。
 - このツールはReflectionを通じてUnity Editorの内部APIを利用しています。UnityのProjectウィンドウの内部実装が変更された場合、互換性に影響する可能性があります。
 
