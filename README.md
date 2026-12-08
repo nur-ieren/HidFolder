@@ -15,8 +15,9 @@ This tool hides selected folders from the Project window without deleting or mod
 ## Overview
 
 - **Unity Version:** 2022.3.22f1
-- **Hide / Show Menu:** `Assets > Toggle Folder in Project View`
-- **Management Window:** `nur_ieren > HidFolder`
+- **Hide / Show Menu:** `Assets > Hide Folder`
+- **Management Window:** `nur_ieren > HidFolder > Hidden Folders`
+- **Settings File:** `UserSettings/HiddenProjectFolders.txt`
 
 ## Features
 
@@ -33,22 +34,28 @@ This tool hides selected folders from the Project window without deleting or mod
 1. Open the Unity Project window.
 2. Select one or more folders.
 3. Right-click the selection.
-4. Choose `Toggle Folder in Project View`.
+4. Choose `Hide Folder`.
 
-Selecting a folder that is already hidden toggles it back to visible.
+If every selected folder is already hidden, the menu item shows a check mark and choosing it shows the folders again. When the selection mixes hidden and visible folders, all selected folders are hidden.
+
+Hidden folders are removed from the Project window tree and cannot be selected there. To show a hidden folder again, use the management window below.
 
 ### Restore hidden folders
 
-1. Open `nur_ieren > HidFolder`.
+1. Open `nur_ieren > HidFolder > Hidden Folders`.
 2. Find the folder you want to restore.
 3. Click `Show` next to that folder.
 
 To restore all hidden folders, click `Show All`.
 
+Folders that no longer exist are shown as `(missing)` with their GUID, and can be removed from the list with `Show`.
+
+The management window language can be switched between English and Japanese with the EN/JP toggle.
+
 ## Important notes
 
 - This tool changes the visible Project window tree, not the actual contents of your project.
-- The settings file is separate from the asset files and can be excluded from version control if desired.
+- Hidden folder GUIDs are saved in `UserSettings/HiddenProjectFolders.txt`, separate from the asset files. This file can be excluded from version control if desired.
 - The tool relies on Unity Editor internal APIs through reflection. Changes to Unity's internal Project window implementation may affect compatibility.
 
 ## Author
@@ -65,4 +72,4 @@ This project is distributed under the [PolyForm Noncommercial License 1.0.0](htt
 - When redistributing this software, you must include a copy of the license terms (or the URL above) and the following `Required Notice` line.
 - This is a source-available license, not an open-source license as defined by the Open Source Initiative (OSI).
 
-`Required Notice: Copyright (c) 2026 vor_ges and nur_ieren`
+`Required Notice: Copyright (C) 2026 vor_ges and nur_ieren`
