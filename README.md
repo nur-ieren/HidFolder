@@ -4,20 +4,9 @@
 
 A Unity Editor tool for hiding and restoring folders in the Project window.
 
-## Concept
-
-HidFolder was created to reduce clutter in the Unity Project window.
-
-Folders containing tools, packages, or assets that are rarely accessed can make it harder to navigate a large project.
-
-This tool hides selected folders from the Project window without deleting or modifying the underlying files.
-
 ## Overview
 
 - **Unity Version:** 6000.0.67f1
-- **Hide / Show Menu:** `Assets > Hide Folder`
-- **Management Window:** `nur_ieren > HidFolder > Hidden Folders`
-- **Settings File:** `UserSettings/HiddenProjectFolders.txt`
 
 ## Features
 
@@ -36,10 +25,6 @@ This tool hides selected folders from the Project window without deleting or mod
 3. Right-click the selection.
 4. Choose `Hide Folder`.
 
-If every selected folder is already hidden, the menu item shows a check mark and choosing it shows the folders again. When the selection mixes hidden and visible folders, all selected folders are hidden.
-
-Hidden folders are removed from the Project window tree and cannot be selected there. To show a hidden folder again, use the management window below.
-
 ### Restore hidden folders
 
 1. Open `nur_ieren > HidFolder > Hidden Folders`.
@@ -47,10 +32,6 @@ Hidden folders are removed from the Project window tree and cannot be selected t
 3. Click `Show` next to that folder.
 
 To restore all hidden folders, click `Show All`.
-
-Folders that no longer exist are shown as `(missing)` with their GUID, and can be removed from the list with `Show`.
-
-The management window language can be switched between English and Japanese with the EN/JP toggle.
 
 ## Important notes
 

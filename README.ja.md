@@ -7,8 +7,10 @@ Unity EditorのProjectウィンドウで、フォルダを非表示にしたり�
 ## 概要
 
 - **Unityバージョン：** 6000.0.67f1
-- **非表示・再表示メニュー：** `Assets > Hide Folder`
-- **管理ウィンドウ：** `nur_ieren > HidFolder > Hidden Folders`
+
+## 導入
+
+このリポジトリのファイルをUnityプロジェクト内の `Assets/nur_ieren/HidFolder` に配置してください。
 
 ## 機能
 
