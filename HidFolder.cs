@@ -12,6 +12,11 @@ using UnityEditor;
 using UnityEditor.IMGUI.Controls;
 using UnityEngine;
 
+// CS0101(同名クラスとの衝突)予防のため、nur_ieren 名前空間に置く。
+// 旧版(グローバル名前空間)から差し替えた場合、EditorWindow のレイアウト保持
+// (開いているウィンドウの位置等)は初期化される可能性がある。
+namespace nur_ieren
+{
 [InitializeOnLoad]
 public static class HidFolder
 {
@@ -31,10 +36,11 @@ public static class HidFolder
     static readonly Dictionary<string, int> lastCount = new Dictionary<string, int>();
 
     static double lastRun;
-    static bool warned;
+    // 警告は種類ごとに1回だけ出す(全体で1回にすると後続の別種警告が出なくなるため)
+    static readonly HashSet<string> warnedKinds = new HashSet<string>();
 
     // ---------- 言語 ----------
-    const string LangKey = "nur_ieren.HidFolder.Language"; // "ja" or "en"（Unity全体で共通の設定）
+    const string LangKey = "nur_ieren.HidFolder.Language"; // "ja" or "en"（HidFolder専用の設定）
 
     public static bool IsJapanese => EditorPrefs.GetString(LangKey, "ja") == "ja";
     public static string T(string ja, string en) => IsJapanese ? ja : en;
@@ -43,7 +49,7 @@ public static class HidFolder
     static HidFolder()
     {
         if (BrowserType == null)
-            Warn(T("ProjectBrowser が見つかりません。Unityのバージョンが想定と違う可能性があります。",
+            Warn("browser-not-found", T("ProjectBrowser が見つかりません。Unityのバージョンが想定と違う可能性があります。",
                    "ProjectBrowser not found. The Unity version may differ from what is expected."));
         Load();
         RebuildPaths();
@@ -143,11 +149,19 @@ public static class HidFolder
 
     static void RebuildPaths()
     {
-        // GUID保存なので、フォルダをリネーム・移動しても追従する
-        hiddenPaths = hiddenGuids
-            .Select(AssetDatabase.GUIDToAssetPath)
-            .Where(p => !string.IsNullOrEmpty(p))
-            .ToList();
+        // 静的コンストラクタからも呼ばれるので、ここで例外を出すと型初期化ごと失敗する
+        try
+        {
+            // GUID保存なので、フォルダをリネーム・移動しても追従する
+            hiddenPaths = hiddenGuids
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(p => !string.IsNullOrEmpty(p))
+                .ToList();
+        }
+        catch (Exception e)
+        {
+            Warn("rebuild-paths-failed", T("非表示フォルダのパス再構築に失敗: ", "Failed to rebuild hidden folder paths: ") + e.Message);
+        }
     }
 
     // ---------- リフレクションで行を間引く ----------
@@ -204,30 +218,33 @@ public static class HidFolder
 
         foreach (var name in new[] { "m_AssetTree", "m_FolderTree", "m_TreeView", "m_AssetTreeView", "m_FolderTreeView" })
         {
-            var tree = FindField(browser.GetType(), name)?.GetValue(browser);
+            object tree = null;
+            try { tree = FindField(browser.GetType(), name)?.GetValue(browser); }
+            catch (Exception e)
+            {
+                Warn("field-read-failed", T("ツリーの取得に失敗: ", "Failed to read a tree field: ") + e.Message);
+            }
             if (tree != null && seen.Add(tree))
                 found.Add(new KeyValuePair<string, object>(name, tree));
         }
 
-        if (found.Count == 0)
+        // 候補名で一部だけ見つかった場合も、残りを補えるよう常に予備探索を行う:
+        // data プロパティと state を持つフィールドを探す
+        for (var t = browser.GetType(); t != null; t = t.BaseType)
         {
-            // フィールド名が変わっていた場合の予備: data プロパティと state を持つフィールドを探す
-            for (var t = browser.GetType(); t != null; t = t.BaseType)
+            foreach (var f in t.GetFields(All | BindingFlags.DeclaredOnly))
             {
-                foreach (var f in t.GetFields(All | BindingFlags.DeclaredOnly))
-                {
-                    object value;
-                    try { value = f.GetValue(browser); } catch { continue; }
-                    if (value == null || !seen.Add(value)) continue;
-                    var vt = value.GetType();
-                    if (vt.GetProperty("data", All) != null && GetTreeState(value) != null)
-                        found.Add(new KeyValuePair<string, object>(f.Name, value));
-                }
+                object value;
+                try { value = f.GetValue(browser); } catch { continue; }
+                if (value == null || !seen.Add(value)) continue;
+                var vt = value.GetType();
+                if (vt.GetProperty("data", All) != null && GetTreeState(value) != null)
+                    found.Add(new KeyValuePair<string, object>(f.Name, value));
             }
         }
 
         if (found.Count == 0)
-            Warn(T("Projectウィンドウのツリーが見つかりません。内部構造が想定と違います。", "Project window trees not found. The internal structure differs from what is expected."));
+            Warn("trees-not-found", T("Projectウィンドウのツリーが見つかりません。内部構造が想定と違います。", "Project window trees not found. The internal structure differs from what is expected."));
 
         return found;
     }
@@ -277,16 +294,23 @@ public static class HidFolder
     static void ReloadTree(object tree)
     {
         if (tree == null) return;
-        var reload = tree.GetType().GetMethod("ReloadData", All, null, Type.EmptyTypes, null)
-                     ?? tree.GetType().GetMethod("Reload", All, null, Type.EmptyTypes, null);
-        if (reload != null)
+        try
         {
-            reload.Invoke(tree, null);
-            return;
-        }
+            var reload = tree.GetType().GetMethod("ReloadData", All, null, Type.EmptyTypes, null)
+                         ?? tree.GetType().GetMethod("Reload", All, null, Type.EmptyTypes, null);
+            if (reload != null)
+            {
+                reload.Invoke(tree, null);
+                return;
+            }
 
-        var ds = GetDataSource(tree);
-        ds?.GetType().GetMethod("ReloadData", All, null, Type.EmptyTypes, null)?.Invoke(ds, null);
+            var ds = GetDataSource(tree);
+            ds?.GetType().GetMethod("ReloadData", All, null, Type.EmptyTypes, null)?.Invoke(ds, null);
+        }
+        catch (Exception e)
+        {
+            Warn("reload-failed", T("ツリーの再読込に失敗: ", "Failed to reload a tree: ") + e.Message);
+        }
     }
 
     static bool FilterTree(EditorWindow browser, string fieldName, object tree)
@@ -302,7 +326,7 @@ public static class HidFolder
             var rows = GetRows(ds);
             if (rows == null)
             {
-                Warn(T("ツリーの行データが見つかりません。内部構造が想定と違います。", "Tree rows not found. The internal structure differs from what is expected."));
+                Warn("rows-not-found", T("ツリーの行データが見つかりません。内部構造が想定と違います。", "Tree rows not found. The internal structure differs from what is expected."));
                 return false;
             }
 
@@ -335,15 +359,14 @@ public static class HidFolder
         }
         catch (Exception e)
         {
-            Warn(T("リフレクションに失敗: ", "Reflection failed: ") + e.Message);
+            Warn("reflection-failed", T("リフレクションに失敗: ", "Reflection failed: ") + e.Message);
             return false;
         }
     }
 
-    static void Warn(string msg)
+    static void Warn(string kind, string msg)
     {
-        if (warned) return;
-        warned = true;
+        if (!warnedKinds.Add(kind)) return;
         Debug.LogWarning("[HidFolder] " + msg);
     }
 }
@@ -394,5 +417,6 @@ public class HiddenFoldersWindow : EditorWindow
     }
 
     void OnInspectorUpdate() => Repaint();
+}
 }
 #endif

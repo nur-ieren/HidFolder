@@ -8,6 +8,10 @@ A Unity Editor tool for hiding and restoring folders in the Project window.
 
 - **Unity Version:** 6000.0.67f1
 
+## Installation
+
+Copy the files in this repository to `Assets/nur_ieren/HidFolder` in your Unity project.
+
 ## Features
 
 - **Folder Hiding** — Toggles the visibility of selected folders in the Project window.
